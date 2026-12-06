@@ -1,0 +1,64 @@
+# Experiment configuration for:
+# "Evaluating Multi-Step Tool-Calling Reliability and Schema-Guided Error Recovery in Compact Open-Weight LLMs"
+
+experiment:
+  name: "compact-llm-tool-recovery-v1"
+  seed: 42
+  categories:
+    - json
+    - tool
+    - multistep
+    - recovery
+  max_steps_per_task: 10
+  cooldown_s: 1.0          # Thermal/load pacing pause between tasks (override with --cooldown-s)
+  pause_every_n: 25        # Extra cooldown every N tasks
+  pause_duration_s: 10.0
+
+ollama:
+  base_url: "http://127.0.0.1:11434"
+  timeout_s: 180.0
+  keep_alive: "10m"
+  options:
+    temperature: 0.0
+    seed: 42
+    num_ctx: 8192
+    num_predict: 1024
+
+strategies:
+  S0:
+    label: "Baseline"
+    max_retries: 0
+  S1:
+    label: "Blind Retry (k<=2)"
+    max_retries: 2
+  S2:
+    label: "Schema-Guided Diagnostic Retry (k<=2)"
+    max_retries: 2
+
+models:
+  - name: "llama3.2:3b"
+    family: "Llama-3.2"
+    params_b: 3.2
+    quantization: "Q4_K_M"
+  - name: "qwen2.5:3b"
+    family: "Qwen-2.5"
+    params_b: 3.1
+    quantization: "Q4_K_M"
+  - name: "qwen2.5:7b"
+    family: "Qwen-2.5"
+    params_b: 7.6
+    quantization: "Q4_K_M"
+  - name: "mistral:7b"
+    family: "Mistral"
+    params_b: 7.2
+    quantization: "Q4_K_M"
+  - name: "qwen2.5:14b"
+    family: "Qwen-2.5"
+    params_b: 14.8
+    quantization: "Q4_K_M"
+
+paths:
+  localagentbench_dir: "vendor/Localagentbench"
+  runs_dir: "runs"
+  data_dir: "data"
+  figures_dir: "figures"

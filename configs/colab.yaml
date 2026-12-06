@@ -1,0 +1,70 @@
+# Google Colab (Tesla T4, 15 GB VRAM) experiment configuration
+# Run Ollama server with:
+#   OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_NUM_PARALLEL=1 ollama serve
+
+experiment:
+  name: "compact-llm-tool-recovery-t4-v1"
+  seed: 42
+  categories:
+    - json
+    - tool
+    - multistep
+    - recovery
+  max_steps_per_task: 10
+  cooldown_s: 0.0          # No thermal sleep needed on cloud GPU
+  pause_every_n: 0
+  pause_duration_s: 0.0
+
+ollama:
+  base_url: "http://127.0.0.1:11434"
+  timeout_s: 300.0         # Extra headroom for 14B on T4 (sm_75)
+  keep_alive: "5m"
+  options:
+    temperature: 0.0
+    seed: 42
+    num_ctx: 8192          # Fits qwen2.5:14b Q4_K_M on T4 15 GB with KV q8_0 + NUM_PARALLEL=1
+    num_predict: 1024
+
+strategies:
+  S0:
+    label: "Baseline"
+    max_retries: 0
+  S1:
+    label: "Blind Retry (k<=2)"
+    max_retries: 2
+  S2:
+    label: "Schema-Guided Diagnostic Retry (k<=2)"
+    max_retries: 2
+
+models:
+  - name: "llama3.2:3b"
+    family: "Llama-3.2"
+    params_b: 3.2
+    quantization: "Q4_K_M"
+  - name: "qwen2.5:3b"
+    family: "Qwen-2.5"
+    params_b: 3.1
+    quantization: "Q4_K_M"
+  - name: "qwen2.5:7b"
+    family: "Qwen-2.5"
+    params_b: 7.6
+    quantization: "Q4_K_M"
+  - name: "mistral:7b"
+    family: "Mistral"
+    params_b: 7.2
+    quantization: "Q4_K_M"
+  - name: "qwen2.5:14b"
+    family: "Qwen-2.5"
+    params_b: 14.8
+    quantization: "Q4_K_M"
+  # Fallback if qwen2.5:14b triggers CPU offload / OOM on T4 15 GB:
+  # - name: "mistral-nemo:12b"
+  #   family: "Mistral-NeMo"
+  #   params_b: 12.2
+  #   quantization: "Q4_K_M"
+
+paths:
+  localagentbench_dir: "vendor/Localagentbench"
+  runs_dir: "/content/drive/MyDrive/tool_recovery_t4/runs"
+  data_dir: "/content/drive/MyDrive/tool_recovery_t4/data"
+  figures_dir: "/content/drive/MyDrive/tool_recovery_t4/figures"
