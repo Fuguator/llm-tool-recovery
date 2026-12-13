@@ -11,7 +11,7 @@ from tool_recovery.recovery.validator import ValidationResult
 def build_blind_retry_prompt(is_json_task: bool = False) -> str:
     """S1: Generic failure notice with zero schema or diagnostic details."""
     if is_json_task:
-        return "Your previous JSON response was invalid. Please fix it and return only a valid JSON object."
+        return "Your previous JSON response was invalid. Please fix it and return only valid JSON."
     return "Your previous tool call failed. Please fix it and try again."
 
 
@@ -23,7 +23,7 @@ def build_json_diagnostic_prompt(result: ValidationResult, schema: dict[str, Any
     ]
     if schema:
         lines.append(f"Expected JSON Schema: {json.dumps(schema, separators=(',', ':'))}")
-    lines.append("Return ONLY a valid JSON object (no markdown fences, no commentary) that fixes these exact issues.")
+    lines.append("Return ONLY valid JSON (no markdown fences, no commentary) that fixes these exact issues.")
     return "\n".join(lines)
 
 

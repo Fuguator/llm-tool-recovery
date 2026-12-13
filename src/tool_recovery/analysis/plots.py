@@ -53,14 +53,14 @@ def plot_strategy_accuracy_matrix(summary_df: pd.DataFrame, figures_dir: Path) -
 
 
 def plot_failure_taxonomy_reduction(failure_df: pd.DataFrame, figures_dir: Path) -> Path:
-    """Figure 2: Failure counts across F1-F6 before (S0) vs after (S2)."""
-    codes = list(FAILURE_LABELS.keys())
+    """Figure 2: Unresolved terminal failure counts across F0-F7 before (S0) vs after (S2)."""
+    codes = [c for c in FAILURE_LABELS.keys() if c in failure_df.columns]
     subset = failure_df[failure_df["strategy"].isin(["S0", "S2"])]
     agg = subset.groupby("strategy")[codes].sum().T
     agg["label"] = [f"{c}: {FAILURE_LABELS[c]}" for c in agg.index]
 
     melted = agg.melt(id_vars="label", var_name="strategy", value_name="count")
-    fig, ax = plt.subplots(figsize=(9.0, 4.8))
+    fig, ax = plt.subplots(figsize=(9.5, 5.2))
     sns.barplot(
         data=melted,
         y="label",
@@ -70,8 +70,8 @@ def plot_failure_taxonomy_reduction(failure_df: pd.DataFrame, figures_dir: Path)
         palette=STRATEGY_PALETTE,
         ax=ax,
     )
-    ax.set_title("Failure Mode Distribution (F1–F6): Baseline (S0) vs. Schema-Guided Recovery (S2)")
-    ax.set_xlabel("Observed Failure Instances Across All Models")
+    ax.set_title("Unresolved Terminal Failure Modes (F0–F7): Baseline (S0) vs. Schema-Guided Recovery (S2)")
+    ax.set_xlabel("Unresolved Failure Instances Across Failed Trajectories (All Models)")
     ax.set_ylabel("")
     ax.legend(title="Strategy", frameon=True)
     out = figures_dir / "fig2_failure_taxonomy_reduction"

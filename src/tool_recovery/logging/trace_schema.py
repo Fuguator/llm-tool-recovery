@@ -12,7 +12,7 @@ import psutil
 from pydantic import BaseModel, Field
 
 
-FailureCode = Literal["F1", "F2", "F3", "F4", "F5", "F6"]
+FailureCode = Literal["F0", "F1", "F2", "F3", "F4", "F5", "F6", "F7"]
 
 
 class HardwareProfile(BaseModel):

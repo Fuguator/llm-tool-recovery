@@ -108,6 +108,15 @@ def test_metrics_mcnemar_and_plots(tmp_path: Path) -> None:
     assert s2_row["delta_sr_vs_s0_pp"] == 50.0
     assert s2_row["token_overhead_vs_s0_pct"] > 0.0
     assert not mcnemar.empty
+    assert "p_value_holm" in mcnemar.columns
+    assert "overall_ci_low_pct" in summary.columns
+    assert "n_unclassified" in failures.columns
+    assert (failures["n_unclassified"] == 0).all()
+    # S2 passed all tasks, so its terminal failure counts must be 0
+    s2_fail = failures[failures["strategy"] == "S2"].iloc[0]
+    assert s2_fail["n_failed_tasks"] == 0
+    assert s2_fail["F2"] == 0
+    assert s2_fail["F4"] == 0
 
     audit_csv = export_manual_validation_sheet(traces, tmp_path / "audit.csv", sample_size=10)
     assert audit_csv.exists()

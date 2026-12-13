@@ -24,7 +24,8 @@ def load_all_traces(runs_dir: Path) -> list[TaskTrace]:
 def traces_to_dataframe(traces: list[TaskTrace]) -> pd.DataFrame:
     rows = []
     for t in traces:
-        codes = t.auto_failure_codes or classify_trace(t)
+        # Always re-classify deterministically from raw trace steps so taxonomy updates apply uniformly
+        codes = classify_trace(t)
         rows.append(
             {
                 "model": t.model,
@@ -56,6 +57,32 @@ def traces_to_dataframe(traces: list[TaskTrace]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def _wilson_ci(successes: int, n: int, z: float = 1.959963984540054) -> tuple[float, float]:
+    """95% Wilson score confidence interval (returned in percentage points 0-100)."""
+    if n <= 0:
+        return (np.nan, np.nan)
+    p = successes / n
+    denom = 1.0 + (z * z) / n
+    center = (p + (z * z) / (2.0 * n)) / denom
+    half = (z * np.sqrt((p * (1.0 - p) + (z * z) / (4.0 * n)) / n)) / denom
+    return (round(max(0.0, center - half) * 100.0, 2), round(min(1.0, center + half) * 100.0, 2))
+
+
+def _holm_bonferroni(p_values: list[float]) -> list[float]:
+    """Holm-Bonferroni step-down adjusted p-values."""
+    m = len(p_values)
+    if m == 0:
+        return []
+    indexed = sorted(enumerate(p_values), key=lambda kv: kv[1])
+    adjusted = [0.0] * m
+    running_max = 0.0
+    for rank, (orig_idx, p_val) in enumerate(indexed):
+        adj = min(1.0, p_val * (m - rank))
+        running_max = max(running_max, adj)
+        adjusted[orig_idx] = round(running_max, 5)
+    return adjusted
+
+
 def compute_summary_table(df: pd.DataFrame) -> pd.DataFrame:
     """Compute per-(model, strategy) reliability, recovery, latency, and token overhead metrics."""
     if df.empty:
@@ -64,7 +91,9 @@ def compute_summary_table(df: pd.DataFrame) -> pd.DataFrame:
     records = []
     for (model, strategy), grp in df.groupby(["model", "strategy"], sort=False):
         n = len(grp)
+        n_pass = int(grp["passed"].sum())
         sr = grp["passed"].mean() * 100.0
+        ci_lo, ci_hi = _wilson_ci(n_pass, n)
         cat_sr = {
             f"sr_{cat}_pct": grp.loc[grp["category"] == cat, "passed"].mean() * 100.0
             if (grp["category"] == cat).any()
@@ -82,6 +111,8 @@ def compute_summary_table(df: pd.DataFrame) -> pd.DataFrame:
                 "strategy": strategy,
                 "n_tasks": n,
                 "overall_sr_pct": round(sr, 2),
+                "overall_ci_low_pct": ci_lo,
+                "overall_ci_high_pct": ci_hi,
                 **{k: round(v, 2) if pd.notna(v) else np.nan for k, v in cat_sr.items()},
                 "json_valid_pct": round(grp["json_valid"].mean() * 100.0, 2)
                 if grp["json_valid"].notna().any()
@@ -123,15 +154,20 @@ def compute_summary_table(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def compute_failure_distribution(df: pd.DataFrame) -> pd.DataFrame:
-    """Count F1-F6 occurrences by model and strategy."""
+    """Count unresolved terminal F0-F7 occurrences strictly over failed trajectories (passed == 0)."""
     if df.empty:
         return pd.DataFrame()
 
     rows = []
     for (model, strategy), grp in df.groupby(["model", "strategy"], sort=False):
+        failed_grp = grp[grp["passed"] == 0]
         counts = {code: 0 for code in FAILURE_LABELS}
-        for cell in grp["failure_codes"].fillna(""):
-            for code in [c.strip() for c in str(cell).split(",") if c.strip()]:
+        unclassified = 0
+        for cell in failed_grp["failure_codes"].fillna(""):
+            parsed = [c.strip() for c in str(cell).split(",") if c.strip()]
+            if not parsed:
+                unclassified += 1
+            for code in parsed:
                 if code in counts:
                     counts[code] += 1
         rows.append(
@@ -139,7 +175,8 @@ def compute_failure_distribution(df: pd.DataFrame) -> pd.DataFrame:
                 "model": model,
                 "params_b": grp["params_b"].iloc[0],
                 "strategy": strategy,
-                "n_failed_tasks": int((grp["passed"] == 0).sum()),
+                "n_failed_tasks": int(len(failed_grp)),
+                "n_unclassified": int(unclassified),
                 **counts,
             }
         )
@@ -147,7 +184,7 @@ def compute_failure_distribution(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def compute_mcnemar_tests(df: pd.DataFrame) -> pd.DataFrame:
-    """Paired exact McNemar test comparing S2 vs S0 and S2 vs S1 on identical task_ids."""
+    """Paired exact McNemar test comparing S1 vs S0, S2 vs S0, and S2 vs S1 with Holm-Bonferroni correction."""
     if df.empty:
         return pd.DataFrame()
 
@@ -173,4 +210,49 @@ def compute_mcnemar_tests(df: pd.DataFrame) -> pd.DataFrame:
                     "significant_p05": p_val < 0.05,
                 }
             )
+    out = pd.DataFrame(rows)
+    if not out.empty:
+        adj = _holm_bonferroni(out["p_value"].tolist())
+        out["p_value_holm"] = adj
+        out["significant_holm_p05"] = [p < 0.05 for p in adj]
+    return out
+
+
+def compute_category_mcnemar_tests(df: pd.DataFrame) -> pd.DataFrame:
+    """Paired exact McNemar tests stratified by benchmark subset (json, non_json, multistep, recovery)."""
+    if df.empty:
+        return pd.DataFrame()
+
+    subsets = [
+        ("json", df[df["category"] == "json"]),
+        ("non_json_tools", df[df["category"] != "json"]),
+        ("multistep", df[df["category"] == "multistep"]),
+        ("recovery", df[df["category"] == "recovery"]),
+    ]
+    rows = []
+    for subset_name, sub in subsets:
+        if sub.empty:
+            continue
+        for model, grp in sub.groupby("model", sort=False):
+            pivot = grp.pivot_table(index="task_id", columns="strategy", values="passed", aggfunc="first")
+            for base, target in [("S0", "S1"), ("S0", "S2"), ("S1", "S2")]:
+                if base not in pivot.columns or target not in pivot.columns:
+                    continue
+                paired = pivot[[base, target]].dropna()
+                n01 = int(((paired[base] == 0) & (paired[target] == 1)).sum())
+                n10 = int(((paired[base] == 1) & (paired[target] == 0)).sum())
+                discordant = n01 + n10
+                p_val = float(binomtest(n01, discordant, 0.5).pvalue) if discordant > 0 else 1.0
+                rows.append(
+                    {
+                        "subset": subset_name,
+                        "model": model,
+                        "comparison": f"{target}_vs_{base}",
+                        "n_paired": len(paired),
+                        "fixed_n01": n01,
+                        "regressed_n10": n10,
+                        "p_value": round(p_val, 5),
+                        "significant_p05": p_val < 0.05,
+                    }
+                )
     return pd.DataFrame(rows)

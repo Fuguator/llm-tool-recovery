@@ -29,7 +29,7 @@ from tool_recovery.recovery.validator import (
 
 JSON_SYSTEM_PROMPT = (
     "You are a precise structured-output assistant. "
-    "Respond with ONLY a valid JSON object matching the user's request. "
+    "Respond with ONLY valid JSON conforming to the user's request and schema. "
     "Do not wrap the JSON in markdown code fences and do not add extra text."
 )
 
@@ -66,9 +66,14 @@ def _execute_json_task(
     config: RootConfig,
     hardware: HardwareProfile,
 ) -> TaskTrace:
+    user_prompt = task.prompt
+    if task.schema:
+        compact_schema = json.dumps(task.schema, separators=(",", ":"))
+        user_prompt = f"{task.prompt}\n\nExpected JSON Schema: {compact_schema}"
+
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": JSON_SYSTEM_PROMPT},
-        {"role": "user", "content": task.prompt},
+        {"role": "user", "content": user_prompt},
     ]
 
     steps: list[StepTrace] = []

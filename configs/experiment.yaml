@@ -2,7 +2,7 @@
 # "Evaluating Multi-Step Tool-Calling Reliability and Schema-Guided Error Recovery in Compact Open-Weight LLMs"
 
 experiment:
-  name: "compact-llm-tool-recovery-v1"
+  name: "compact-llm-tool-recovery-v2"
   seed: 42
   categories:
     - json
@@ -48,9 +48,9 @@ models:
     family: "Qwen-2.5"
     params_b: 7.6
     quantization: "Q4_K_M"
-  - name: "mistral:7b"
-    family: "Mistral"
-    params_b: 7.2
+  - name: "llama3.1:8b"
+    family: "Llama-3.1"
+    params_b: 8.0
     quantization: "Q4_K_M"
   - name: "qwen2.5:14b"
     family: "Qwen-2.5"

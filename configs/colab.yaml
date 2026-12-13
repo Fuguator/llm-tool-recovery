@@ -3,7 +3,7 @@
 #   OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_NUM_PARALLEL=1 ollama serve
 
 experiment:
-  name: "compact-llm-tool-recovery-t4-v1"
+  name: "compact-llm-tool-recovery-t4-v2"
   seed: 42
   categories:
     - json
@@ -49,9 +49,9 @@ models:
     family: "Qwen-2.5"
     params_b: 7.6
     quantization: "Q4_K_M"
-  - name: "mistral:7b"
-    family: "Mistral"
-    params_b: 7.2
+  - name: "llama3.1:8b"
+    family: "Llama-3.1"
+    params_b: 8.0
     quantization: "Q4_K_M"
   - name: "qwen2.5:14b"
     family: "Qwen-2.5"
@@ -65,6 +65,6 @@ models:
 
 paths:
   localagentbench_dir: "vendor/Localagentbench"
-  runs_dir: "/content/drive/MyDrive/tool_recovery_t4/runs"
-  data_dir: "/content/drive/MyDrive/tool_recovery_t4/data"
-  figures_dir: "/content/drive/MyDrive/tool_recovery_t4/figures"
+  runs_dir: "/content/drive/MyDrive/tool_recovery_t4_v2/runs"
+  data_dir: "/content/drive/MyDrive/tool_recovery_t4_v2/data"
+  figures_dir: "/content/drive/MyDrive/tool_recovery_t4_v2/figures"

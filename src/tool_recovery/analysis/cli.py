@@ -8,6 +8,7 @@ from pathlib import Path
 import pandas as pd
 
 from tool_recovery.analysis.metrics import (
+    compute_category_mcnemar_tests,
     compute_failure_distribution,
     compute_mcnemar_tests,
     compute_summary_table,
@@ -36,11 +37,13 @@ def main_analyze(argv: list[str] | None = None) -> int:
     summary_df = compute_summary_table(per_task_df)
     failure_df = compute_failure_distribution(per_task_df)
     mcnemar_df = compute_mcnemar_tests(per_task_df)
+    cat_mcnemar_df = compute_category_mcnemar_tests(per_task_df)
 
     per_task_df.to_csv(cfg.paths.data_dir / "per_task_results.csv", index=False)
     summary_df.to_csv(cfg.paths.data_dir / "summary_metrics.csv", index=False)
     failure_df.to_csv(cfg.paths.data_dir / "failure_distribution.csv", index=False)
     mcnemar_df.to_csv(cfg.paths.data_dir / "statistical_tests.csv", index=False)
+    cat_mcnemar_df.to_csv(cfg.paths.data_dir / "statistical_tests_by_category.csv", index=False)
     export_manual_validation_sheet(
         traces,
         cfg.paths.data_dir / "manual_validation_sheet.csv",

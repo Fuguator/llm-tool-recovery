@@ -12,18 +12,39 @@ from tool_recovery.logging.trace_schema import FailureCode, TaskTrace
 from tool_recovery.recovery.validator import canonical_call_key
 
 FAILURE_LABELS: dict[FailureCode, str] = {
+    "F0": "Unstructured Tool Emission",
     "F1": "JSON Syntax Error",
     "F2": "Schema / Type Violation",
     "F3": "Hallucinated Tool Name",
     "F4": "Context Loss (Step >= 3)",
     "F5": "Repetitive Retry Loop",
     "F6": "Ignored Tool Error",
+    "F7": "Semantic / Early-Step Failure",
 }
 
 
 def classify_trace(trace: TaskTrace) -> list[FailureCode]:
-    """Deterministically assign F1-F6 failure codes observed in a TaskTrace."""
+    """Deterministically assign F0-F7 failure codes observed in a TaskTrace."""
     codes: set[FailureCode] = set()
+
+    # If all expected tool steps completed in a tool-requiring task, any terminal failure
+    # occurred during final-answer synthesis (F7), not an unresolved intermediate F0-F6 fault.
+    if (
+        not trace.passed
+        and trace.category in ("tool", "multistep", "recovery")
+        and trace.steps_expected > 0
+        and trace.steps_completed >= trace.steps_expected
+    ):
+        return ["F7"]
+
+    # F0: Unstructured / prose-only tool emission (zero native tool calls on a tool-requiring task)
+    if (
+        not trace.passed
+        and trace.category in ("tool", "multistep", "recovery")
+        and trace.steps_completed == 0
+        and not any(s.raw_tool_calls or s.executed_tool for s in trace.steps)
+    ):
+        codes.add("F0")
 
     # Direct step-level validation events (F1, F2, F3, F5)
     failed_call_counts: dict[str, int] = {}
@@ -55,7 +76,7 @@ def classify_trace(trace: TaskTrace) -> list[FailureCode]:
         and not trace.passed
         and trace.steps_expected >= 3
         and trace.steps_completed >= 2
-        and not (codes & {"F1", "F2", "F3"})
+        and not (codes & {"F0", "F1", "F2", "F3"})
     ):
         codes.add("F4")
 
@@ -72,6 +93,10 @@ def classify_trace(trace: TaskTrace) -> list[FailureCode]:
             if not succeeded_later and not retried_same_tool:
                 codes.add("F6")
                 break
+
+    # F7: Semantic or early-step execution failure (failed task with no structural F0-F6 fault)
+    if not trace.passed and not codes:
+        codes.add("F7")
 
     return sorted(codes)
 
