@@ -3,7 +3,7 @@
 #   OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_NUM_PARALLEL=1 ollama serve
 
 experiment:
-  name: "compact-llm-tool-recovery-t4-v2"
+  name: "compact-llm-tool-recovery-t4-v3"
   seed: 42
   categories:
     - json
@@ -75,6 +75,6 @@ models:
 
 paths:
   localagentbench_dir: "vendor/Localagentbench"
-  runs_dir: "/content/drive/MyDrive/tool_recovery_t4_v2/runs"
-  data_dir: "/content/drive/MyDrive/tool_recovery_t4_v2/data"
-  figures_dir: "/content/drive/MyDrive/tool_recovery_t4_v2/figures"
+  runs_dir: "/content/drive/MyDrive/tool_recovery_t4_v3/runs"
+  data_dir: "/content/drive/MyDrive/tool_recovery_t4_v3/data"
+  figures_dir: "/content/drive/MyDrive/tool_recovery_t4_v3/figures"

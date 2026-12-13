@@ -2,7 +2,7 @@
 # "Evaluating Multi-Step Tool-Calling Reliability and Schema-Guided Error Recovery in Compact Open-Weight LLMs"
 
 experiment:
-  name: "compact-llm-tool-recovery-v2"
+  name: "compact-llm-tool-recovery-v3"
   seed: 42
   categories:
     - json
