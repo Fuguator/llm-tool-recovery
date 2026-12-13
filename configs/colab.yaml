@@ -53,6 +53,16 @@ models:
     family: "Llama-3.1"
     params_b: 8.0
     quantization: "Q4_K_M"
+  - name: "qwen3.5:9b"
+    family: "Qwen-3.5"
+    params_b: 9.0
+    quantization: "Q4_K_M"
+    think: false
+  - name: "gemma4:12b"
+    family: "Gemma-4"
+    params_b: 12.0
+    quantization: "Q4_K_M"
+    think: false
   - name: "qwen2.5:14b"
     family: "Qwen-2.5"
     params_b: 14.8

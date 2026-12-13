@@ -84,7 +84,8 @@ def _execute_json_task(
 
     for attempt in range(max_retries + 1):
         try:
-            resp = client.chat(model=model_spec.name, messages=messages, tools=None)
+            extra_kwargs = {"think": model_spec.think} if model_spec.think is not None else {}
+            resp = client.chat(model=model_spec.name, messages=messages, tools=None, **extra_kwargs)
         except Exception as exc:
             runtime_error = f"Ollama error: {exc}"
             break
@@ -177,10 +178,12 @@ def _execute_agent_task(
 
     for step_idx in range(max_steps):
         try:
+            extra_kwargs = {"think": model_spec.think} if model_spec.think is not None else {}
             resp = client.chat(
                 model=model_spec.name,
                 messages=messages,
                 tools=bridge.openai_tools,
+                **extra_kwargs,
             )
         except Exception as exc:
             runtime_error = f"Ollama error: {exc}"

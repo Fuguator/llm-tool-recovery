@@ -29,6 +29,7 @@ class LLMClient(Protocol):
         model: str,
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
+        think: bool | None = None,
     ) -> ChatResponse:
         ...
 
@@ -51,6 +52,7 @@ class OllamaClient:
         model: str,
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
+        think: bool | None = None,
     ) -> ChatResponse:
         payload: dict[str, Any] = {
             "model": model,
@@ -61,9 +63,15 @@ class OllamaClient:
         }
         if tools:
             payload["tools"] = tools
+        if think is not None:
+            payload["think"] = think
 
         t0 = time.perf_counter()
         resp = self._client.post("/api/chat", json=payload)
+        if resp.status_code == 400 and "think" in payload:
+            payload.pop("think", None)
+            t0 = time.perf_counter()
+            resp = self._client.post("/api/chat", json=payload)
         wall_time_s = time.perf_counter() - t0
         resp.raise_for_status()
         data = resp.json()

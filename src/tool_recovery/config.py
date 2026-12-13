@@ -46,6 +46,7 @@ class ModelSpec(BaseModel):
     family: str
     params_b: float
     quantization: str = "Q4_K_M"
+    think: bool | None = None
 
     @property
     def slug(self) -> str:
